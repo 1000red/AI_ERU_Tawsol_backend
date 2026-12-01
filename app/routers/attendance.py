@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, status, Response
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.db.database import get_db
@@ -151,6 +152,19 @@ def public_student_check_in(
 ):
     """(Student Web Scanner) Check in using student ID/code/email and session token."""
     return att_svc.student_public_check_in(db, data.token, data.student_identifier)
+
+
+class PublicCsatIn(BaseModel):
+    stars: int = Field(..., ge=1, le=5)
+    source: str = Field("checkin", max_length=32)
+
+
+@router.post("/public-csat")
+def submit_public_csat(data: PublicCsatIn):
+    """Record student satisfaction rating (1-5 stars) into closed-loop telemetry."""
+    from app.core.telemetry import record_csat
+    summary = record_csat(data.stars, data.source)
+    return {"status": "success", **summary}
 
 
 @router.get("/my-summary", response_model=list[StudentCourseAttendanceSummary])

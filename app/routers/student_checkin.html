@@ -1142,6 +1142,12 @@
         msg.classList.remove('hidden');
         msg.innerText = `تم تسجيل تقييمك (${stars}/5 نجوم) بنجاح! شكرًا لك على مساهمتك في تحسين المنصة.`;
       }
+      fetch(`${API_BASE}/attendance/public-csat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ stars, source: 'checkin' }),
+        keepalive: true
+      }).catch(() => {});
       showToast(`تم حفظ تقييم الطالب (${stars}/5) بنجاح!`, 'success');
     }
 

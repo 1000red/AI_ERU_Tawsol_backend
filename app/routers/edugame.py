@@ -690,6 +690,11 @@ def build_deterministic_questions_from_text(text: str, filename: str, num_questi
     return questions
 
 
+_QUIZ_GEN_CACHE: dict[str, tuple[float, list[dict]]] = {}
+_QUIZ_GEN_CACHE_TTL_SEC = 1800
+_QUIZ_GEN_CACHE_MAX = 64
+
+
 async def generate_grounded_questions_from_text(
     text: str,
     filename: str,
@@ -698,6 +703,14 @@ async def generate_grounded_questions_from_text(
     mode: str = "speed_challenge"
 ) -> list[dict]:
     clean_text = text.strip()
+    cache_key = hashlib.sha256(
+        f"{clean_text[:12000]}|{num_questions}|{difficulty}|{mode}".encode("utf-8", "ignore")
+    ).hexdigest()
+    now_ts = time.time()
+    cached_entry = _QUIZ_GEN_CACHE.get(cache_key)
+    if cached_entry and (now_ts - cached_entry[0]) < _QUIZ_GEN_CACHE_TTL_SEC:
+        return [dict(q) for q in cached_entry[1]]
+
     questions = []
 
     if len(clean_text) >= 150:
@@ -739,11 +752,19 @@ async def generate_grounded_questions_from_text(
                         "topic": filename,
                         "time_limit_sec": 25,
                     })
-                return questions[:num_questions]
+                result_qs = questions[:num_questions]
+                if len(_QUIZ_GEN_CACHE) >= _QUIZ_GEN_CACHE_MAX:
+                    _QUIZ_GEN_CACHE.pop(next(iter(_QUIZ_GEN_CACHE)), None)
+                _QUIZ_GEN_CACHE[cache_key] = (time.time(), [dict(q) for q in result_qs])
+                return result_qs
         except Exception as e:
             logger.warning(f"Gemini generation fallback for file '{filename}': {e}")
 
-    return build_deterministic_questions_from_text(clean_text, filename, num_questions, mode)
+    result_qs = build_deterministic_questions_from_text(clean_text, filename, num_questions, mode)
+    if len(_QUIZ_GEN_CACHE) >= _QUIZ_GEN_CACHE_MAX:
+        _QUIZ_GEN_CACHE.pop(next(iter(_QUIZ_GEN_CACHE)), None)
+    _QUIZ_GEN_CACHE[cache_key] = (time.time(), [dict(q) for q in result_qs])
+    return result_qs
 
 
 async def _resolve_text_and_filename(

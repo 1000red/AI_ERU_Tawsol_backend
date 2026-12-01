@@ -197,7 +197,11 @@ def public_cron_quarantine_purge(request: Request, db: Session = Depends(get_db)
     else:
         admin_dashboard.require_admin_access(request, db)
     from app.services.storage_service import storage_service
-    return storage_service.purge_expired_quarantined_files(db=db)
+    from app.core.telemetry import get_telemetry_summary
+    result = storage_service.purge_expired_quarantined_files(db=db)
+    if isinstance(result, dict):
+        result["telemetry_digest"] = get_telemetry_summary()
+    return result
 
 @app.get("/dashboard", response_class=HTMLResponse, tags=["Admin Dashboard"])
 def dashboard_view():
