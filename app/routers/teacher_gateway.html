@@ -1453,9 +1453,17 @@
 
     // Ledger Management
     function loadLedger() {
-      fetch("/api/v1/games/ledger")
-        .then((res) => res.json())
+      const headers = {};
+      if (state.ledgerEtag) headers["If-None-Match"] = state.ledgerEtag;
+      fetch("/api/v1/games/ledger", { headers })
+        .then((res) => {
+          if (res.status === 304) return null;
+          const etag = res.headers.get("ETag");
+          if (etag) state.ledgerEtag = etag;
+          return res.json();
+        })
         .then((data) => {
+          if (data === null) return; // 304 Not Modified — keep current ledger
           if (data && Array.isArray(data.ledger) && data.ledger.length > 0) {
             state.ledger = data.ledger;
             saveLedger();
@@ -1470,6 +1478,13 @@
           fallbackLocalLedger();
         });
     }
+
+    // Egress-friendly live leaderboard auto-sync (only when tab visible & viewing points/play)
+    setInterval(() => {
+      if (document.visibilityState === "visible" && (state.activeTab === "points" || state.activeTab === "play")) {
+        loadLedger();
+      }
+    }, 15000);
 
     function fallbackLocalLedger() {
       try {

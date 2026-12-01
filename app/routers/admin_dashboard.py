@@ -206,6 +206,13 @@ def get_stats(
     return user_svc.get_dashboard_stats(db)
 
 
+@router.get("/api/telemetry")
+def get_telemetry(admin_id: int = Depends(require_admin_access)):
+    """Return rolling API latency (P50/P95) and HTTP error-rate telemetry."""
+    from app.core.telemetry import get_telemetry_summary
+    return get_telemetry_summary()
+
+
 @router.get("/api/users", response_model=list[UserOut])
 def get_users(
     search: Optional[str] = None,

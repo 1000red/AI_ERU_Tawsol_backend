@@ -201,6 +201,12 @@
             <div class="flex-grow border-t border-slate-700"></div>
           </div>
 
+          <!-- OFFLINE QUEUE BANNER -->
+          <div id="offline-queue-banner" class="hidden mb-3 rounded-xl border border-amber-500/40 bg-amber-950/50 px-3.5 py-2.5 text-xs text-amber-200 flex items-center justify-between gap-2">
+            <span id="offline-queue-text" class="font-bold">يوجد تسجيلات حضور محفوظة مؤقتاً بانتظار عودة الإنترنت.</span>
+            <button type="button" onclick="flushOfflineCheckinQueue()" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold text-[11px] shrink-0">مزامنة الآن</button>
+          </div>
+
           <!-- FORM -->
           <form onsubmit="handleStudentCheckIn(event)" class="space-y-3.5 mt-2">
             <!-- Session Token Input -->
@@ -645,7 +651,12 @@
         displaySuccessView(data);
 
       } catch (err) {
-        showToast(err.message, 'error');
+        if (!navigator.onLine || err instanceof TypeError) {
+          queueOfflineCheckin(token, studentId);
+          showToast('انقطع الاتصال: تم حفظ الحضور محلياً وسيتم إرساله تلقائياً فور عودة الشبكة ✓', 'warning');
+        } else {
+          showToast(err.message, 'error');
+        }
         const alertEl = document.getElementById('rotating-token-alert');
         if (alertEl && (err.message.includes('25 ثانية') || err.message.includes('صلاحيته'))) {
           alertEl.classList.remove('hidden');
@@ -1154,6 +1165,85 @@
         setTimeout(() => toast.remove(), 300);
       }, 4000);
     }
+
+    // ── OFFLINE-RESILIENT CHECK-IN QUEUE ──────────────────────────────────────
+    const OFFLINE_CHECKIN_KEY = 'we_offline_checkin_queue';
+
+    function getOfflineQueue() {
+      try {
+        const raw = localStorage.getItem(OFFLINE_CHECKIN_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function saveOfflineQueue(items) {
+      try {
+        localStorage.setItem(OFFLINE_CHECKIN_KEY, JSON.stringify(items));
+      } catch (_) {}
+      updateOfflineQueueBanner();
+    }
+
+    function queueOfflineCheckin(token, studentId) {
+      const q = getOfflineQueue();
+      if (!q.some(item => item.token === token && item.student_identifier === studentId)) {
+        q.push({ token, student_identifier: studentId, queued_at: new Date().toISOString() });
+        saveOfflineQueue(q);
+      }
+    }
+
+    function updateOfflineQueueBanner() {
+      const banner = document.getElementById('offline-queue-banner');
+      const txt = document.getElementById('offline-queue-text');
+      if (!banner) return;
+      const q = getOfflineQueue();
+      if (q.length > 0) {
+        banner.classList.remove('hidden');
+        if (txt) txt.innerText = `يوجد (${q.length}) تسجيل حضور محفوظ محلياً بانتظار المزامنة.`;
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+
+    async function flushOfflineCheckinQueue() {
+      if (!navigator.onLine) return;
+      const q = getOfflineQueue();
+      if (!q.length) return;
+
+      const remaining = [];
+      let syncedCount = 0;
+      for (const item of q) {
+        try {
+          const res = await fetch(`${API_BASE}/attendance/public-check-in`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              token: item.token,
+              student_identifier: item.student_identifier
+            })
+          });
+          if (res.ok) {
+            syncedCount += 1;
+          } else if (res.status >= 500) {
+            remaining.push(item);
+          }
+        } catch (_) {
+          remaining.push(item);
+        }
+      }
+      saveOfflineQueue(remaining);
+      if (syncedCount > 0) {
+        showToast(`✓ تمت مزامنة (${syncedCount}) تسجيل حضور محفوظ بنجاح!`, 'success');
+      }
+    }
+
+    window.addEventListener('online', flushOfflineCheckinQueue);
+    window.addEventListener('DOMContentLoaded', () => {
+      updateOfflineQueueBanner();
+      flushOfflineCheckinQueue();
+    });
   </script>
 </body>
 </html>

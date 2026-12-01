@@ -9,13 +9,18 @@ from typing import Dict, List
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse, Response
+from app.core.telemetry import record_request
 
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     """Enforces essential HTTP security headers on all responses."""
 
     async def dispatch(self, request: Request, call_next):
+        start = time.perf_counter()
         response: Response = await call_next(request)
+        duration_ms = (time.perf_counter() - start) * 1000.0
+        response.headers["X-Process-Time-Ms"] = f"{duration_ms:.2f}"
+        record_request(request.method, request.url.path, response.status_code, duration_ms)
 
         # 1. Prevent MIME-type sniffing
         response.headers["X-Content-Type-Options"] = "nosniff"

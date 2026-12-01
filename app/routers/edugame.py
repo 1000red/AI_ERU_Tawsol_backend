@@ -4,6 +4,7 @@ Provides dynamic courses, enrolled student rosters, challenge attempt persistenc
 and real-time points & crowns ledger backed by Neon PostgreSQL.
 """
 
+import hashlib
 import json
 import time
 import os
@@ -11,7 +12,7 @@ import re
 import tempfile
 import logging
 from typing import Optional, List
-from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, Form
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status, UploadFile, File, Form
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import func
@@ -394,8 +395,9 @@ def record_game_attempt(data: AttemptRecord, db: Session = Depends(get_db)):
 
 
 @router.get("/ledger")
-def get_game_ledger(db: Session = Depends(get_db)):
-    """Return the aggregated points & crowns leaderboard for all students."""
+def get_game_ledger(request: Request, response: Response, db: Session = Depends(get_db)):
+    """Return the aggregated points & crowns leaderboard for all students with ETag caching."""
+    payload = None
     try:
         students = (
             db.query(User)
@@ -455,12 +457,19 @@ def get_game_ledger(db: Session = Depends(get_db)):
 
             if ledger:
                 ledger.sort(key=lambda x: x["totalPoints"], reverse=True)
-                return {"status": "success", "source": "database", "ledger": ledger, "count": len(ledger)}
+                payload = {"status": "success", "source": "database", "ledger": ledger, "count": len(ledger)}
     except Exception as e:
         logger.warning(f"Error building game ledger from DB: {e}")
 
-    # Fallback to default roster
-    return {"status": "success", "source": "default_roster", "ledger": DEFAULT_ROSTER, "count": len(DEFAULT_ROSTER)}
+    if payload is None:
+        payload = {"status": "success", "source": "default_roster", "ledger": DEFAULT_ROSTER, "count": len(DEFAULT_ROSTER)}
+
+    etag = '"' + hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:16] + '"'
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers={"ETag": etag, "Cache-Control": "no-cache"})
+    response.headers["ETag"] = etag
+    response.headers["Cache-Control"] = "no-cache"
+    return payload
 
 
 # ── File Analysis & Dynamic Grounded Quiz Generation ──────────────────────────
@@ -853,9 +862,10 @@ async def generate_from_file_endpoint(
             detail="الملف المحدد لا يحتوي على نص كافٍ لتوليد أسئلة التحدي منه."
         )
 
-    components = extract_file_components(text, filename, file_size)
+    bounded_text = text.strip()[:18000]
+    components = extract_file_components(bounded_text, filename, file_size)
     questions = await generate_grounded_questions_from_text(
-        text=text,
+        text=bounded_text,
         filename=filename,
         num_questions=max(3, min(num_questions, 15)),
         difficulty=difficulty,
