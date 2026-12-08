@@ -50,6 +50,14 @@ def is_token_revoked(payload: dict) -> bool:
         return exp is not None and exp >= now_ts
 
 
+def get_revoked_tokens_count() -> int:
+    """Return the count of currently active revoked JWT JTIs in memory."""
+    now_ts = time.time()
+    with _REVOKED_LOCK:
+        _prune_revoked(now_ts)
+        return len(_REVOKED_JTIS)
+
+
 # ── Password ──────────────────────────────────────────────────────────────────
 
 def hash_password(password: str) -> str:

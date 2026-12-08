@@ -25,6 +25,7 @@ HTML_FILES = {
     "user_management": "app/routers/user_management.html",
     "dashboard": "app/templates/dashboard.html",
     "storage_command_center": "app/templates/storage_command_center.html",
+    "security_command_center": "app/templates/security_command_center.html",
 }
 
 

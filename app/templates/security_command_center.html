@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+  <title>مركز قيادة الأمن السيبراني | مدرسة WE للتكنولوجيا التطبيقية بالسويس</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Cairo', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { font-family: 'Cairo', sans-serif; }
+    .font-mono { font-family: 'JetBrains Mono', monospace; }
+    .glass-card {
+      background: rgba(15, 23, 42, 0.82);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen selection:bg-rose-500 selection:text-white">
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-40 bg-slate-900/95 backdrop-blur-md border-b border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-rose-600 via-purple-600 to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-rose-500/20">
+          <i class="fa-solid fa-shield-halved text-lg"></i>
+        </div>
+        <div>
+          <h1 class="font-extrabold text-sm sm:text-base tracking-tight text-white flex items-center gap-2">
+            <span>مركز قيادة الأمن السيبراني (SOC)</span>
+            <span class="text-[10px] px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 font-mono border border-rose-500/30">WE Security v1.0</span>
+          </h1>
+          <p class="text-[11px] text-slate-400 hidden sm:block">مراقبة دخولات الموقع، الأحداث الأمنية، جدار الحماية وحظر IP</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap justify-end">
+        <a href="/admin" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold transition flex items-center gap-1.5">
+          <i class="fa-solid fa-users-gear text-purple-400"></i>
+          <span class="hidden md:inline">لوحة الإدارة</span>
+        </a>
+        <a href="/dashboard" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold transition flex items-center gap-1.5">
+          <i class="fa-solid fa-chart-line text-indigo-400"></i>
+          <span class="hidden md:inline">الإحصائيات</span>
+        </a>
+        <a href="/storage" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold transition flex items-center gap-1.5">
+          <i class="fa-solid fa-cloud text-cyan-400"></i>
+          <span class="hidden lg:inline">التخزين</span>
+        </a>
+        <button id="btn-refresh-all" type="button" onclick="refreshAllSecurityData()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-sm">
+          <i class="fa-solid fa-rotate"></i>
+          <span class="hidden sm:inline">تحديث</span>
+        </button>
+        <button id="btn-auth-action" type="button" onclick="openAuthModal()" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition flex items-center gap-1.5">
+          <i class="fa-solid fa-key"></i>
+          <span id="auth-btn-label">دخول المسؤول</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Auth Required Notice Banner -->
+    <div id="auth-warning-banner" class="hidden rounded-2xl border border-amber-500/40 bg-amber-950/40 p-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <i class="fa-solid fa-lock text-amber-400 text-lg"></i>
+        <div>
+          <h2 class="text-sm font-extrabold text-amber-200">مطلوب تسجيل دخول مسؤول النظام (ADM)</h2>
+          <p class="text-xs text-amber-300/80">لعرض سجل الدخولات والأحداث الأمنية والتحكم في حظر عناوين IP، يرجى تسجيل الدخول بحساب مسؤول.</p>
+        </div>
+      </div>
+      <button type="button" onclick="openAuthModal()" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-extrabold transition">
+        تسجيل الدخول الآن
+      </button>
+    </div>
+
+    <!-- KPI Grid (6 Cards) -->
+    <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div class="glass-card rounded-2xl p-4">
+        <p class="text-[11px] font-bold text-slate-400">مؤشر الجاهزية الأمنية</p>
+        <p id="kpi-posture-score" class="text-2xl font-black text-emerald-400 mt-1 font-mono">--%</p>
+        <span class="text-[10px] text-slate-400">Security Posture</span>
+      </div>
+      <div class="glass-card rounded-2xl p-4">
+        <p class="text-[11px] font-bold text-slate-400">دخولات ناجحة (24س)</p>
+        <p id="kpi-logins-24h" class="text-2xl font-black text-cyan-400 mt-1 font-mono">0</p>
+        <span class="text-[10px] text-slate-400">كافة الأدوار بالموقع</span>
+      </div>
+      <div class="glass-card rounded-2xl p-4">
+        <p class="text-[11px] font-bold text-slate-400">محاولات فاشلة (24س)</p>
+        <p id="kpi-failed-24h" class="text-2xl font-black text-amber-400 mt-1 font-mono">0</p>
+        <span class="text-[10px] text-slate-400">Failed Logins</span>
+      </div>
+      <div class="glass-card rounded-2xl p-4">
+        <p class="text-[11px] font-bold text-slate-400">حسابات/IP مقفولة</p>
+        <p id="kpi-lockouts" class="text-2xl font-black text-rose-400 mt-1 font-mono">0</p>
+        <span class="text-[10px] text-slate-400">Brute-Force Lockouts</span>
+      </div>
+      <div class="glass-card rounded-2xl p-4">
+        <p class="text-[11px] font-bold text-slate-400">عناوين IP محظورة</p>
+        <p id="kpi-blocked-ips" class="text-2xl font-black text-purple-400 mt-1 font-mono">0</p>
+        <span class="text-[10px] text-slate-400">Firewall Blocklist</span>
+      </div>
+      <div class="glass-card rounded-2xl p-4">
+        <p class="text-[11px] font-bold text-slate-400">أحداث Rate Limit (429)</p>
+        <p id="kpi-rate-limits" class="text-2xl font-black text-indigo-400 mt-1 font-mono">0</p>
+        <span class="text-[10px] text-slate-400">P95: <span id="kpi-p95-ms">-- ms</span></span>
+      </div>
+    </section>
+
+    <!-- Charts Row -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div class="glass-card rounded-2xl p-4">
+        <h3 class="text-xs sm:text-sm font-extrabold text-slate-200 mb-3 flex items-center gap-2">
+          <i class="fa-solid fa-right-to-bracket text-cyan-400"></i>
+          <span>ملخص الدخولات والمحاولات</span>
+        </h3>
+        <div class="h-52">
+          <canvas id="chart-logins"></canvas>
+        </div>
+      </div>
+      <div class="glass-card rounded-2xl p-4">
+        <h3 class="text-xs sm:text-sm font-extrabold text-slate-200 mb-3 flex items-center gap-2">
+          <i class="fa-solid fa-triangle-exclamation text-rose-400"></i>
+          <span>توزيع الأحداث الأمنية حسب الخطورة</span>
+        </h3>
+        <div class="h-52">
+          <canvas id="chart-severity"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Navigation Tabs -->
+    <nav class="flex flex-wrap gap-2 border-b border-slate-800 pb-3" aria-label="أقسام الأمن السيبراني">
+      <button id="sec-tab-btn-logins" type="button" onclick="switchSecTab('logins')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-rose-600 text-white shadow-sm flex items-center gap-2">
+        <i class="fa-solid fa-user-check"></i>
+        <span>سجل الدخولات على الموقع</span>
+      </button>
+      <button id="sec-tab-btn-events" type="button" onclick="switchSecTab('events')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 text-slate-300 hover:bg-slate-800 border border-slate-800 flex items-center gap-2">
+        <i class="fa-solid fa-bolt"></i>
+        <span>الأحداث والتنبيهات الأمنية</span>
+      </button>
+      <button id="sec-tab-btn-firewall" type="button" onclick="switchSecTab('firewall')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 text-slate-300 hover:bg-slate-800 border border-slate-800 flex items-center gap-2">
+        <i class="fa-solid fa-ban"></i>
+        <span>جدار الحماية وحظر IP وفك القفل</span>
+      </button>
+      <button id="sec-tab-btn-policies" type="button" onclick="switchSecTab('policies')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 text-slate-300 hover:bg-slate-800 border border-slate-800 flex items-center gap-2">
+        <i class="fa-solid fa-sliders"></i>
+        <span>السياسات الأمنية والطوارئ</span>
+      </button>
+    </nav>
+
+    <!-- TAB 1: SITE LOGINS -->
+    <section id="sec-tab-logins" class="glass-card rounded-2xl p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 class="text-base font-extrabold text-white">سجل الدخولات على الموقع (جميع الأدوار)</h2>
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="filter-login-search" type="text" oninput="loadLogins()" placeholder="بحث بالبريد، الاسم، أو IP..." class="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white outline-none focus:border-cyan-500">
+          <select id="filter-login-status" onchange="loadLogins()" class="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white">
+            <option value="">كل الحالات</option>
+            <option value="success">دخول ناجح</option>
+            <option value="failed">محاولة فاشلة</option>
+            <option value="logout">تسجيل خروج</option>
+          </select>
+          <select id="filter-login-role" onchange="loadLogins()" class="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white">
+            <option value="ALL">كل الأدوار</option>
+            <option value="ADM">ADM (إدارة)</option>
+            <option value="DR">DR (دكتور)</option>
+            <option value="TA">TA (مهندس)</option>
+            <option value="STU">STU (طالب)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-right text-xs">
+          <thead class="border-b border-slate-800 text-slate-400">
+            <tr>
+              <th class="py-2.5 px-3">الحالة</th>
+              <th class="py-2.5 px-3">المستخدم / البريد</th>
+              <th class="py-2.5 px-3">الدور</th>
+              <th class="py-2.5 px-3">عنوان IP</th>
+              <th class="py-2.5 px-3">الجهاز / المتصفح</th>
+              <th class="py-2.5 px-3">التوقيت</th>
+              <th class="py-2.5 px-3">إجراء سريع</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-logins" class="divide-y divide-slate-800/70">
+            <tr><td colspan="7" class="py-6 text-center text-slate-400">سجل الدخول لعرض سجل الدخولات...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 2: SECURITY EVENTS -->
+    <section id="sec-tab-events" class="hidden glass-card rounded-2xl p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 class="text-base font-extrabold text-white">الأحداث والتنبيهات الأمنية</h2>
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="filter-event-search" type="text" oninput="loadSecurityEvents()" placeholder="بحث في الأحداث أو الـ IP..." class="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white outline-none focus:border-rose-500">
+          <select id="filter-event-severity" onchange="loadSecurityEvents()" class="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white">
+            <option value="ALL">كل درجات الخطورة</option>
+            <option value="CRITICAL">CRITICAL</option>
+            <option value="HIGH">HIGH</option>
+            <option value="MEDIUM">MEDIUM</option>
+            <option value="INFO">INFO</option>
+          </select>
+          <button type="button" onclick="exportSecurityEventsCsv()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5">
+            <i class="fa-solid fa-file-csv"></i>
+            <span>تصدير CSV</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-right text-xs">
+          <thead class="border-b border-slate-800 text-slate-400">
+            <tr>
+              <th class="py-2.5 px-3">الخطورة</th>
+              <th class="py-2.5 px-3">نوع الحدث</th>
+              <th class="py-2.5 px-3">عنوان IP</th>
+              <th class="py-2.5 px-3">المستخدم / المسار</th>
+              <th class="py-2.5 px-3">التفاصيل</th>
+              <th class="py-2.5 px-3">التوقيت</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-events" class="divide-y divide-slate-800/70">
+            <tr><td colspan="6" class="py-6 text-center text-slate-400">سجل الدخول لعرض الأحداث الأمنية...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 3: IP FIREWALL & LOCKOUTS -->
+    <section id="sec-tab-firewall" class="hidden space-y-5">
+      <div class="glass-card rounded-2xl p-5 space-y-4">
+        <h2 class="text-base font-extrabold text-white flex items-center gap-2">
+          <i class="fa-solid fa-shield-virus text-rose-400"></i>
+          <span>حظر عنوان IP يدوياً (Firewall Rule)</span>
+        </h2>
+        <form onsubmit="submitBlockIp(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+          <input id="input-block-ip" type="text" required placeholder="مثال: 192.168.1.50" class="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white font-mono">
+          <input id="input-block-reason" type="text" placeholder="سبب الحظر (مثال: محاولات اختراق)" class="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white sm:col-span-2">
+          <button type="submit" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold transition">
+            تطبيق الحظر فوراً
+          </button>
+        </form>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="glass-card rounded-2xl p-5 space-y-3">
+          <h3 class="text-sm font-extrabold text-white">عناوين IP المحظورة حالياً</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-right text-xs">
+              <thead class="border-b border-slate-800 text-slate-400">
+                <tr>
+                  <th class="py-2 px-2">IP</th>
+                  <th class="py-2 px-2">السبب</th>
+                  <th class="py-2 px-2">إجراء</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-blocked-ips" class="divide-y divide-slate-800/70"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-5 space-y-3">
+          <h3 class="text-sm font-extrabold text-white">الحسابات وعناوين IP المقفولة مؤقتاً</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-right text-xs">
+              <thead class="border-b border-slate-800 text-slate-400">
+                <tr>
+                  <th class="py-2 px-2">الهدف</th>
+                  <th class="py-2 px-2">المحاولات</th>
+                  <th class="py-2 px-2">المتبقي</th>
+                  <th class="py-2 px-2">إجراء</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-lockouts" class="divide-y divide-slate-800/70"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: POLICIES & EMERGENCY KILL SWITCH -->
+    <section id="sec-tab-policies" class="hidden glass-card rounded-2xl p-5 space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+        <div>
+          <h2 class="text-base font-extrabold text-white">السياسات الأمنية ومفتاح الطوارئ (Kill-Switch)</h2>
+          <p class="text-xs text-slate-400">حالة طبقات الحماية النشطة على مستوى البنية التحتية للخادم.</p>
+        </div>
+        <button id="btn-killswitch-toggle" type="button" onclick="togglePlatformKillSwitch()" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-extrabold transition">
+          فحص / تبديل حالة المنصة
+        </button>
+      </div>
+
+      <div id="policies-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+        <div class="p-3.5 rounded-xl bg-slate-900 border border-slate-800">
+          <p class="font-extrabold text-emerald-400">✓ تشفير كلمات المرور (bcrypt)</p>
+          <p class="text-slate-400 mt-1">مع فرض تعقيد 10 أحرف + رموز وأرقام وحروف كبيرة وصغيرة.</p>
+        </div>
+        <div class="p-3.5 rounded-xl bg-slate-900 border border-slate-800">
+          <p class="font-extrabold text-emerald-400">✓ إبطال التوكنات (JWT JTI Revocation)</p>
+          <p id="pol-revoked-count" class="text-slate-400 mt-1">التوكنات المبطلة في الذاكرة: 0</p>
+        </div>
+        <div class="p-3.5 rounded-xl bg-slate-900 border border-slate-800">
+          <p class="font-extrabold text-emerald-400">✓ حماية Brute-Force Lockout</p>
+          <p class="text-slate-400 mt-1">قفل تلقائي لمدة 15 دقيقة بعد 5 محاولات فاشلة.</p>
+        </div>
+        <div class="p-3.5 rounded-xl bg-slate-900 border border-slate-800">
+          <p class="font-extrabold text-emerald-400">✓ محدد المعدل (Sliding-Window Rate Limiter)</p>
+          <p class="text-slate-400 mt-1">180 طلب/دقيقة عام + قواعد مشددة لتسجيل الدخول وOTP.</p>
+        </div>
+        <div class="p-3.5 rounded-xl bg-slate-900 border border-slate-800">
+          <p class="font-extrabold text-emerald-400">✓ ترويسات الأمان (HSTS / CSP / NoSniff)</p>
+          <p class="text-slate-400 mt-1">منع XSS وClickjacking وإخفاء بصمة الخادم.</p>
+        </div>
+        <div class="p-3.5 rounded-xl bg-slate-900 border border-slate-800">
+          <p class="font-extrabold text-emerald-400">✓ حالة المنصة الحالية</p>
+          <p id="pol-platform-state" class="text-slate-400 mt-1">المنصة تعمل بشكل طبيعي</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Admin Login Modal -->
+  <div id="auth-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-white">تسجيل دخول مسؤول الأمن السيبراني</h3>
+        <button type="button" onclick="closeAuthModal()" class="text-slate-400 hover:text-white">✕</button>
+      </div>
+      <form onsubmit="submitAdminLogin(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-300 mb-1">البريد الإلكتروني للمسؤول</label>
+          <input id="login-email" type="email" required placeholder="mohamed.saed@weschool-suez.edu.eg" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-300 mb-1">كلمة المرور</label>
+          <input id="login-password" type="password" required placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white">
+        </div>
+        <p id="login-error-msg" class="hidden text-xs text-rose-400 font-bold"></p>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold transition">
+          دخول وتفعيل مركز المراقبة
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-box" class="hidden fixed bottom-5 left-5 z-50 px-4 py-2.5 rounded-xl text-xs font-bold shadow-xl border"></div>
+
+  <script>
+    const state = {
+      token: localStorage.getItem('admin_token') || sessionStorage.getItem('admin_token') || '',
+      eventsCache: [],
+      loginsChart: null,
+      severityChart: null,
+      platformActive: true
+    };
+
+    function $(id) { return document.getElementById(id); }
+
+    function escapeHtml(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showToast(msg, ok = true) {
+      const box = $('toast-box');
+      if (!box) return;
+      box.textContent = msg;
+      box.className = ok
+        ? 'fixed bottom-5 left-5 z-50 px-4 py-2.5 rounded-xl text-xs font-bold shadow-xl border bg-emerald-700 text-white border-emerald-500'
+        : 'fixed bottom-5 left-5 z-50 px-4 py-2.5 rounded-xl text-xs font-bold shadow-xl border bg-rose-700 text-white border-rose-500';
+      clearTimeout(box._tid);
+      box._tid = setTimeout(() => box.classList.add('hidden'), 3500);
+    }
+
+    function authHeaders(extra = {}) {
+      const h = { ...extra };
+      if (state.token) h['Authorization'] = `Bearer ${state.token}`;
+      return h;
+    }
+
+    function openAuthModal() { $('auth-modal').classList.remove('hidden'); }
+    function closeAuthModal() { $('auth-modal').classList.add('hidden'); }
+
+    async function submitAdminLogin(e) {
+      e.preventDefault();
+      const email = $('login-email').value.trim();
+      const password = $('login-password').value;
+      const errEl = $('login-error-msg');
+      errEl.classList.add('hidden');
+
+      try {
+        const res = await fetch('/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'فشل تسجيل الدخول');
+        if (data.user && data.user.type_code !== 'ADM') {
+          throw new Error('هذا الحساب لا يملك صلاحيات مسؤول النظام (ADM)');
+        }
+        state.token = data.access_token;
+        localStorage.setItem('admin_token', data.access_token);
+        closeAuthModal();
+        showToast('تم تسجيل دخول المسؤول بنجاح ✓', true);
+        refreshAllSecurityData();
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.classList.remove('hidden');
+      }
+    }
+
+    function switchSecTab(tab) {
+      ['logins', 'events', 'firewall', 'policies'].forEach((t) => {
+        const sec = $(`sec-tab-${t}`);
+        const btn = $(`sec-tab-btn-${t}`);
+        if (sec) sec.classList.toggle('hidden', t !== tab);
+        if (btn) {
+          btn.className = t === tab
+            ? 'px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-rose-600 text-white shadow-sm flex items-center gap-2'
+            : 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 text-slate-300 hover:bg-slate-800 border border-slate-800 flex items-center gap-2';
+        }
+      });
+    }
+
+    async function loadOverview() {
+      try {
+        const res = await fetch('/admin/api/security/overview', { headers: authHeaders() });
+        if (res.status === 401 || res.status === 403) {
+          $('auth-warning-banner').classList.remove('hidden');
+          $('auth-btn-label').textContent = 'دخول المسؤول';
+          return false;
+        }
+        $('auth-warning-banner').classList.add('hidden');
+        $('auth-btn-label').textContent = 'متصل (ADM)';
+        const d = await res.json();
+
+        $('kpi-posture-score').textContent = `${d.posture_score ?? 100}%`;
+        $('kpi-logins-24h').textContent = d.logins_24h ?? 0;
+        $('kpi-failed-24h').textContent = d.failed_logins_24h ?? 0;
+        $('kpi-lockouts').textContent = d.active_lockouts_count ?? 0;
+        $('kpi-blocked-ips').textContent = d.blocked_ips_count ?? 0;
+        $('kpi-rate-limits').textContent = d.rate_limits_24h ?? 0;
+        $('kpi-p95-ms').textContent = `${d.telemetry?.p95_ms ?? 0} ms`;
+        $('pol-revoked-count').textContent = `التوكنات المبطلة في الذاكرة: ${d.revoked_tokens_count ?? 0}`;
+        state.platformActive = Boolean(d.platform_active);
+        $('pol-platform-state').textContent = state.platformActive ? 'المنصة تعمل بشكل طبيعي' : 'وضع الصيانة والطوارئ مفعّل (503)';
+
+        renderLoginsChart(d.logins_24h || 0, d.failed_logins_24h || 0, d.rate_limits_24h || 0);
+        return true;
+      } catch (err) {
+        console.warn('Overview error:', err);
+        return false;
+      }
+    }
+
+    function renderLoginsChart(okCount, failCount, rlCount) {
+      const ctx = $('chart-logins');
+      if (!ctx || typeof Chart === 'undefined') return;
+      if (state.loginsChart) state.loginsChart.destroy();
+      state.loginsChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: ['دخول ناجح (24س)', 'محاولات فاشلة (24س)', 'حظر معدل الطلبات 429'],
+          datasets: [{
+            label: 'العدد',
+            data: [okCount, failCount, rlCount],
+            backgroundColor: ['#06b6d4', '#f59e0b', '#f43f5e'],
+            borderRadius: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: true, ticks: { color: '#94a3b8' }, grid: { color: '#1e293b' } },
+            x: { ticks: { color: '#cbd5e1' }, grid: { display: false } }
+          }
+        }
+      });
+    }
+
+    function renderSeverityChart(events) {
+      const ctx = $('chart-severity');
+      if (!ctx || typeof Chart === 'undefined') return;
+      const counts = { CRITICAL: 0, HIGH: 0, MEDIUM: 0, INFO: 0 };
+      (events || []).forEach((ev) => {
+        const s = (ev.severity || 'INFO').toUpperCase();
+        if (s in counts) counts[s] += 1;
+      });
+      if (state.severityChart) state.severityChart.destroy();
+      state.severityChart = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: ['CRITICAL', 'HIGH', 'MEDIUM', 'INFO'],
+          datasets: [{
+            data: [counts.CRITICAL, counts.HIGH, counts.MEDIUM, counts.INFO],
+            backgroundColor: ['#e11d48', '#f97316', '#eab308', '#0ea5e9'],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom', labels: { color: '#cbd5e1', font: { size: 11 } } } }
+        }
+      });
+    }
+
+    async function loadLogins() {
+      const status = $('filter-login-status')?.value || '';
+      const role = $('filter-login-role')?.value || 'ALL';
+      const search = $('filter-login-search')?.value.trim() || '';
+      const params = new URLSearchParams({ limit: '150' });
+      if (status) params.set('status', status);
+      if (role && role !== 'ALL') params.set('role', role);
+      if (search) params.set('search', search);
+
+      const res = await fetch(`/admin/api/security/logins?${params.toString()}`, { headers: authHeaders() });
+      if (!res.ok) return;
+      const rows = await res.json();
+      const tbody = $('tbody-logins');
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="py-6 text-center text-slate-400">لا توجد سجلات مطابقة.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows.map((r) => {
+        const badge = r.action === 'LOGIN_SUCCESS'
+          ? '<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold">دخول ناجح</span>'
+          : (r.action === 'LOGIN_FAILED'
+            ? '<span class="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 font-bold">فاشل</span>'
+            : '<span class="px-2 py-0.5 rounded-full bg-slate-700 text-slate-300 font-bold">خروج</span>');
+        const canBlock = r.ip_address && !['unknown', '127.0.0.1', '::1', 'testclient'].includes(r.ip_address);
+        const actionBtn = canBlock
+          ? `<button type="button" onclick="quickBlockIp('${escapeHtml(r.ip_address)}')" class="px-2.5 py-1 rounded-lg bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/40 font-bold transition">حظر IP</button>`
+          : '<span class="text-slate-500">-</span>';
+        return `<tr class="hover:bg-slate-900/60">
+          <td class="py-2.5 px-3">${badge}</td>
+          <td class="py-2.5 px-3"><div class="font-bold text-white">${escapeHtml(r.name)}</div><div class="text-[11px] text-slate-400 font-mono">${escapeHtml(r.email)}</div></td>
+          <td class="py-2.5 px-3 font-mono font-bold text-indigo-300">${escapeHtml(r.role)}</td>
+          <td class="py-2.5 px-3 font-mono text-cyan-300">${escapeHtml(r.ip_address)}</td>
+          <td class="py-2.5 px-3 text-[11px] text-slate-400 max-w-xs truncate" title="${escapeHtml(r.user_agent)}">${escapeHtml(r.user_agent)}</td>
+          <td class="py-2.5 px-3 font-mono text-[11px] text-slate-400">${r.created_at ? new Date(r.created_at).toLocaleString('ar-EG') : '-'}</td>
+          <td class="py-2.5 px-3">${actionBtn}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    async function loadSecurityEvents() {
+      const sev = $('filter-event-severity')?.value || 'ALL';
+      const search = $('filter-event-search')?.value.trim() || '';
+      const params = new URLSearchParams({ limit: '150', severity: sev });
+      if (search) params.set('search', search);
+
+      const res = await fetch(`/admin/api/security/events?${params.toString()}`, { headers: authHeaders() });
+      if (!res.ok) return;
+      const rows = await res.json();
+      state.eventsCache = rows;
+      renderSeverityChart(rows);
+
+      const tbody = $('tbody-events');
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="py-6 text-center text-slate-400">لا توجد أحداث أمنية مسجلة.</td></tr>';
+        return;
+      }
+      const sevColors = {
+        CRITICAL: 'bg-rose-600/30 text-rose-300 border-rose-500/50',
+        HIGH: 'bg-orange-600/20 text-orange-300 border-orange-500/40',
+        MEDIUM: 'bg-amber-600/20 text-amber-300 border-amber-500/40',
+        INFO: 'bg-sky-600/20 text-sky-300 border-sky-500/40'
+      };
+      tbody.innerHTML = rows.map((ev) => `
+        <tr class="hover:bg-slate-900/60">
+          <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full border text-[10px] font-mono font-bold ${sevColors[ev.severity] || sevColors.INFO}">${escapeHtml(ev.severity)}</span></td>
+          <td class="py-2.5 px-3 font-mono font-bold text-white">${escapeHtml(ev.event_type)}</td>
+          <td class="py-2.5 px-3 font-mono text-cyan-300">${escapeHtml(ev.ip_address)}</td>
+          <td class="py-2.5 px-3 text-[11px] text-slate-300">${escapeHtml(ev.user_email)} <span class="text-slate-500">(${escapeHtml(ev.path)})</span></td>
+          <td class="py-2.5 px-3 text-[11px] text-slate-400">${escapeHtml(ev.details)}</td>
+          <td class="py-2.5 px-3 font-mono text-[11px] text-slate-400">${ev.created_at ? new Date(ev.created_at).toLocaleString('ar-EG') : '-'}</td>
+        </tr>
+      `).join('');
+    }
+
+    async function loadIpRules() {
+      const res = await fetch('/admin/api/security/ip-rules', { headers: authHeaders() });
+      if (!res.ok) return;
+      const data = await res.json();
+
+      const tbBlocked = $('tbody-blocked-ips');
+      const blocked = data.blocked_ips || [];
+      tbBlocked.innerHTML = blocked.length
+        ? blocked.map((b) => `
+          <tr>
+            <td class="py-2 px-2 font-mono text-rose-300">${escapeHtml(b.ip_address)}</td>
+            <td class="py-2 px-2 text-slate-300">${escapeHtml(b.reason)}</td>
+            <td class="py-2 px-2"><button type="button" onclick="unblockIp('${escapeHtml(b.ip_address)}')" class="px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white font-bold">فك الحظر</button></td>
+          </tr>
+        `).join('')
+        : '<tr><td colspan="3" class="py-4 text-center text-slate-500">لا توجد عناوين IP محظورة حالياً.</td></tr>';
+
+      const tbLock = $('tbody-lockouts');
+      const locks = data.active_lockouts || [];
+      tbLock.innerHTML = locks.length
+        ? locks.map((l) => `
+          <tr>
+            <td class="py-2 px-2 font-mono text-amber-300">${escapeHtml(l.target)}</td>
+            <td class="py-2 px-2 font-mono">${l.failed_attempts}</td>
+            <td class="py-2 px-2 font-mono">${l.remaining_seconds}ث</td>
+            <td class="py-2 px-2"><button type="button" onclick="unlockTarget('${escapeHtml(l.target)}')" class="px-2.5 py-1 rounded-lg bg-cyan-600/20 hover:bg-cyan-600 text-cyan-300 hover:text-white font-bold">فك القفل</button></td>
+          </tr>
+        `).join('')
+        : '<tr><td colspan="4" class="py-4 text-center text-slate-500">لا توجد حسابات مقفولة حالياً.</td></tr>';
+    }
+
+    async function quickBlockIp(ip) {
+      $('input-block-ip').value = ip;
+      $('input-block-reason').value = 'حظر سريع من سجل الدخولات';
+      switchSecTab('firewall');
+    }
+
+    async function submitBlockIp(e) {
+      e.preventDefault();
+      const ip = $('input-block-ip').value.trim();
+      const reason = $('input-block-reason').value.trim() || 'نشاط مشبوه';
+      try {
+        const res = await fetch('/admin/api/security/block-ip', {
+          method: 'POST',
+          headers: authHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ ip_address: ip, reason })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'تعذر حظر العنوان');
+        showToast(`تم حظر ${ip} بنجاح`, true);
+        $('input-block-ip').value = '';
+        $('input-block-reason').value = '';
+        refreshAllSecurityData();
+      } catch (err) {
+        showToast(err.message, false);
+      }
+    }
+
+    async function unblockIp(ip) {
+      const res = await fetch('/admin/api/security/unblock-ip', {
+        method: 'POST',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ target: ip })
+      });
+      if (res.ok) {
+        showToast(`تم فك حظر ${ip}`, true);
+        refreshAllSecurityData();
+      }
+    }
+
+    async function unlockTarget(target) {
+      const res = await fetch('/admin/api/security/unlock-account', {
+        method: 'POST',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ target })
+      });
+      if (res.ok) {
+        showToast(`تم فك القفل عن ${target}`, true);
+        refreshAllSecurityData();
+      }
+    }
+
+    async function togglePlatformKillSwitch() {
+      const nextActive = !state.platformActive;
+      const res = await fetch('/admin/api/platform/status', {
+        method: 'POST',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ is_active: nextActive, maintenance_message: 'إيقاف طارئ من مركز الأمن السيبراني' })
+      });
+      if (res.ok) {
+        showToast(nextActive ? 'تم تشغيل المنصة ✓' : 'تم تفعيل وضع الطوارئ (503)', true);
+        loadOverview();
+      } else {
+        showToast('تعذر تغيير حالة المنصة — تأكد من تسجيل الدخول كمسؤول', false);
+      }
+    }
+
+    function exportSecurityEventsCsv() {
+      if (!state.eventsCache.length) {
+        showToast('لا توجد أحداث لتصديرها', false);
+        return;
+      }
+      const headers = ['id', 'severity', 'event_type', 'ip_address', 'user_email', 'path', 'details', 'created_at'];
+      const lines = [
+        headers.join(','),
+        ...state.eventsCache.map((r) => headers.map((h) => `"${String(r[h] || '').replace(/"/g, '""')}"`).join(','))
+      ];
+      const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `we_security_events_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('تم تصدير سجل الأحداث الأمنية بنجاح', true);
+    }
+
+    async function refreshAllSecurityData() {
+      const ok = await loadOverview();
+      if (ok) {
+        await Promise.all([loadLogins(), loadSecurityEvents(), loadIpRules()]);
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', refreshAllSecurityData);
+  </script>
+</body>
+</html>

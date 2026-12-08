@@ -219,6 +219,16 @@ def storage_command_center_view():
     return HTMLResponse(content="<!DOCTYPE html><html><body><h1>Storage Command Center</h1></body></html>")
 
 
+@app.get("/security", response_class=HTMLResponse, tags=["Cybersecurity SOC"])
+@app.get("/cybersecurity", response_class=HTMLResponse, tags=["Cybersecurity SOC"])
+def security_command_center_view():
+    security_file = os.path.join(os.path.dirname(__file__), "templates", "security_command_center.html")
+    if os.path.exists(security_file):
+        with open(security_file, "r", encoding="utf-8") as f:
+            return HTMLResponse(content=f.read())
+    return HTMLResponse(content="<!DOCTYPE html><html><body><h1>Cybersecurity Control Center</h1></body></html>")
+
+
 @app.get("/login", include_in_schema=False)
 @app.get("/auth/login", include_in_schema=False)
 def login_get_view():

@@ -55,6 +55,11 @@ PAGES_TO_TEST = [
         "expected_title": "مركز قيادة التخزين السحابي",
         "required_strings": ["API_BASE"],
     },
+    {
+        "url": "/security",
+        "expected_title": "مركز قيادة الأمن السيبراني",
+        "required_strings": ["/admin/api/security/overview", "tbody-logins", "tbody-events"],
+    },
 ]
 
 

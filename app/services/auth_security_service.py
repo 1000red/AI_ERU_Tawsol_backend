@@ -166,6 +166,40 @@ class AuthSecurityService:
                 "failed_attempts": len(self._failures.get(clean_email, [])),
             }
 
+    def get_active_lockouts(self) -> List[Dict[str, Any]]:
+        """Return all currently active email and IP lockouts."""
+        now = time.time()
+        with self._lock:
+            self._cleanup_expired(now)
+            rows: List[Dict[str, Any]] = []
+            for target, until in list(self._lockouts.items()):
+                if now < until:
+                    is_ip = ":" in target or (
+                        target.replace(".", "").isdigit() and target.count(".") == 3
+                    )
+                    rows.append({
+                        "target": target,
+                        "kind": "ip" if is_ip else "email",
+                        "remaining_seconds": max(1, int(until - now)),
+                        "failed_attempts": len(self._failures.get(target, [])),
+                    })
+                else:
+                    self._lockouts.pop(target, None)
+            rows.sort(key=lambda x: x["remaining_seconds"], reverse=True)
+            return rows
+
+    def get_recent_failures_summary(self) -> List[Dict[str, Any]]:
+        """Return recent failed-attempt counters by email/IP within the active window."""
+        now = time.time()
+        with self._lock:
+            rows: List[Dict[str, Any]] = []
+            for target, timestamps in list(self._failures.items()):
+                valid = [t for t in timestamps if now - t < self.attempt_window_seconds]
+                if valid:
+                    rows.append({"target": target, "failed_attempts": len(valid)})
+            rows.sort(key=lambda x: x["failed_attempts"], reverse=True)
+            return rows[:25]
+
     @staticmethod
     def validate_password_strength(password: str, user_info: Optional[str] = None) -> Tuple[bool, str]:
         """Validates password strength against university security standards.

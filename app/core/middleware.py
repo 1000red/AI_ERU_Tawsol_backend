@@ -102,6 +102,30 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         if request.method == "OPTIONS" or request.url.path.startswith("/chat/ws") or ip == "testclient":
             return await call_next(request)
 
+        # Enforce persistent IP blocklist
+        from app.services.cybersecurity_service import cybersecurity_service
+        from app.services.platform_service import resolve_db_session_for_app
+        try:
+            with resolve_db_session_for_app(request.app) as db:
+                if cybersecurity_service.is_ip_blocked(ip, db=db):
+                    cybersecurity_service.record_event(
+                        event_type="IP_BLOCKED_HIT",
+                        severity="HIGH",
+                        ip_address=ip,
+                        path=request.url.path,
+                        method=request.method,
+                        status_code=403,
+                        user_agent=request.headers.get("user-agent"),
+                        details=f"Blocked IP {ip} attempted to access {request.url.path}",
+                        db=db,
+                    )
+                    return JSONResponse(
+                        status_code=403,
+                        content={"detail": "تم حظر عنوان IP الخاص بك من قبل إدارة الأمن السيبراني."},
+                    )
+        except Exception:
+            pass
+
         now = time.time()
         self._cleanup_old_records(now)
 
@@ -120,6 +144,21 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 
         if len(history) >= max_requests:
             retry_after = int(window - (now - history[0])) + 1
+            try:
+                with resolve_db_session_for_app(request.app) as db:
+                    cybersecurity_service.record_event(
+                        event_type="RATE_LIMIT_429",
+                        severity="MEDIUM",
+                        ip_address=ip,
+                        path=path,
+                        method=request.method,
+                        status_code=429,
+                        user_agent=request.headers.get("user-agent"),
+                        details=f"Rate limit exceeded ({max_requests}/{window}s) on {path}",
+                        db=db,
+                    )
+            except Exception:
+                pass
             return JSONResponse(
                 status_code=429,
                 content={
@@ -150,6 +189,8 @@ class PlatformMaintenanceMiddleware(BaseHTTPMiddleware):
         "/users-portal",
         "/admin/storage",
         "/storage",
+        "/security",
+        "/cybersecurity",
         "/login",
         "/auth/login",
         "/auth/logout",

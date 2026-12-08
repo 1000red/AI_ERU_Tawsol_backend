@@ -2,6 +2,7 @@ import os
 import secrets
 from fastapi import APIRouter, Depends, Query, Request, HTTPException, status, UploadFile, File, Form
 from fastapi.responses import HTMLResponse
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from typing import Optional, Dict, Any, List
 
@@ -1881,3 +1882,172 @@ def get_storage_dashboard(request: Request):
         with open(_UM_HTML_FILE, "r", encoding="utf-8") as f:
             return HTMLResponse(content=f.read())
     return HTMLResponse(content="<h1>Storage Command Center</h1>")
+
+
+_SECURITY_HTML_FILE = os.path.join(
+    os.path.dirname(os.path.dirname(__file__)), "templates", "security_command_center.html"
+)
+
+
+@router.get("/security", response_model=None)
+def get_security_dashboard(request: Request):
+    """Return dedicated Cybersecurity Control Center (SOC) web dashboard."""
+    if os.path.exists(_SECURITY_HTML_FILE):
+        with open(_SECURITY_HTML_FILE, "r", encoding="utf-8") as f:
+            return HTMLResponse(content=f.read())
+    return HTMLResponse(content="<h1>Cybersecurity Control Center</h1>")
+
+
+class BlockIPRequest(BaseModel):
+    ip_address: str = Field(..., min_length=3, max_length=64)
+    reason: str = Field("نشاط مشبوه أو محاولات اختراق متكررة", max_length=255)
+    duration_hours: Optional[int] = Field(None, ge=1, le=8760)
+
+
+class UnlockAccountRequest(BaseModel):
+    target: str = Field(..., min_length=2, max_length=120)
+
+
+@router.get("/api/security/overview")
+def get_security_overview(
+    admin_id: int = Depends(require_admin_access),
+    db: Session = Depends(get_db),
+):
+    """Return SOC KPIs, posture score, telemetry, and active policy summary."""
+    from app.services.cybersecurity_service import cybersecurity_service
+    return cybersecurity_service.get_overview(db)
+
+
+@router.get("/api/security/logins")
+def get_security_logins(
+    limit: int = Query(150, ge=1, le=300),
+    status_filter: Optional[str] = Query(None, alias="status"),
+    role: Optional[str] = None,
+    search: Optional[str] = None,
+    admin_id: int = Depends(require_admin_access),
+    db: Session = Depends(get_db),
+):
+    """Return site-wide login and logout audit history across all user roles."""
+    from app.services.cybersecurity_service import cybersecurity_service
+    return cybersecurity_service.get_site_logins(
+        db, limit=limit, status_filter=status_filter, role_filter=role, search=search
+    )
+
+
+@router.get("/api/security/events")
+def get_security_events_list(
+    limit: int = Query(150, ge=1, le=300),
+    severity: Optional[str] = None,
+    search: Optional[str] = None,
+    admin_id: int = Depends(require_admin_access),
+    db: Session = Depends(get_db),
+):
+    """Return unified security alerts, rate-limit hits, lockouts, and admin audit events."""
+    from app.services.cybersecurity_service import cybersecurity_service
+    return cybersecurity_service.get_security_events(
+        db, limit=limit, severity=severity, search=search
+    )
+
+
+@router.get("/api/security/ip-rules")
+def get_security_ip_rules(
+    admin_id: int = Depends(require_admin_access),
+    db: Session = Depends(get_db),
+):
+    """Return active blocked IPs, brute-force lockouts, and recent failure counters."""
+    from app.services.cybersecurity_service import cybersecurity_service
+    return cybersecurity_service.get_ip_rules(db)
+
+
+@router.post("/api/security/block-ip")
+def block_ip_address(
+    data: BlockIPRequest,
+    request: Request,
+    admin_id: int = Depends(require_admin_access),
+    db: Session = Depends(get_db),
+):
+    """Block an IP address immediately across the platform firewall middleware."""
+    from app.services.cybersecurity_service import cybersecurity_service
+    return cybersecurity_service.block_ip(
+        db=db,
+        ip_address=data.ip_address,
+        reason=data.reason,
+        admin_id=admin_id,
+        requester_ip=_get_client_ip(request),
+        duration_hours=data.duration_hours,
+        user_agent=request.headers.get("user-agent"),
+    )
+
+
+@router.post("/api/security/unblock-ip")
+def unblock_ip_address_post(
+    data: UnlockAccountRequest,
+    request: Request,
+    admin_id: int = Depends(require_admin_access),
+    db: Session = Depends(get_db),
+):
+    """Unblock a previously blocked IP address."""
+    from app.services.cybersecurity_service import cybersecurity_service
+    return cybersecurity_service.unblock_ip(
+        db=db,
+        ip_address=data.target,
+        admin_id=admin_id,
+        requester_ip=_get_client_ip(request),
+        user_agent=request.headers.get("user-agent"),
+    )
+
+
+@router.delete("/api/security/block-ip/{ip_address}")
+def unblock_ip_address_delete(
+    ip_address: str,
+    request: Request,
+    admin_id: int = Depends(require_admin_access),
+    db: Session = Depends(get_db),
+):
+    """Unblock a previously blocked IP address via REST DELETE."""
+    from app.services.cybersecurity_service import cybersecurity_service
+    return cybersecurity_service.unblock_ip(
+        db=db,
+        ip_address=ip_address,
+        admin_id=admin_id,
+        requester_ip=_get_client_ip(request),
+        user_agent=request.headers.get("user-agent"),
+    )
+
+
+@router.post("/api/security/unlock-account")
+def unlock_locked_target(
+    data: UnlockAccountRequest,
+    request: Request,
+    admin_id: int = Depends(require_admin_access),
+    db: Session = Depends(get_db),
+):
+    """Manually unlock a locked-out email account or IP from AuthSecurityService."""
+    from app.services.auth_security_service import auth_security_service
+    from app.services.admin_audit_service import admin_audit_service
+    from app.services.cybersecurity_service import cybersecurity_service
+
+    target = data.target.strip()
+    is_ip = ":" in target or (target.replace(".", "").isdigit() and target.count(".") == 3)
+    removed = auth_security_service.unlock_account(
+        email="" if is_ip else target,
+        ip=target if is_ip else None,
+    )
+    admin_audit_service.log_action(
+        db,
+        action="ACCOUNT_UNLOCKED",
+        admin_id=admin_id,
+        target_resource=f"lockout:{target}",
+        ip_address=_get_client_ip(request),
+        user_agent=request.headers.get("user-agent"),
+        details=f"Unlocked {target} (was_locked={removed})",
+    )
+    cybersecurity_service.record_event(
+        event_type="ACCOUNT_UNLOCKED",
+        severity="INFO",
+        ip_address=target if is_ip else _get_client_ip(request),
+        user_email=None if is_ip else target,
+        details=f"Admin {admin_id} unlocked {target}",
+        db=db,
+    )
+    return {"status": "unlocked", "target": target, "was_locked": removed}

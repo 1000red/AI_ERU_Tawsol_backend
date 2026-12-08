@@ -83,6 +83,19 @@ def login_user(
             details=f"Failed login attempt {attempts}. Locked={is_locked}",
         )
         if is_locked:
+            from app.services.cybersecurity_service import cybersecurity_service
+            cybersecurity_service.record_event(
+                event_type="ACCOUNT_LOCKED",
+                severity="HIGH",
+                ip_address=ip,
+                path="/auth/login",
+                method="POST",
+                status_code=429,
+                user_email=email,
+                user_agent=user_agent,
+                details=f"Account/IP locked after {attempts} failed attempts",
+                db=db,
+            )
             auth_security_service.check_login_allowed(email, ip)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -92,18 +105,17 @@ def login_user(
     # Success: clear failure counters
     auth_security_service.record_successful_login(email, ip)
 
-    if user.type_code == "ADM":
-        admin_audit_service.log_action(
-            db,
-            action="LOGIN_SUCCESS",
-            admin_id=user.user_id,
-            admin_email=user.email,
-            admin_name=user.name,
-            target_resource="auth:login",
-            ip_address=ip,
-            user_agent=user_agent,
-            details="Admin logged in successfully",
-        )
+    admin_audit_service.log_action(
+        db,
+        action="LOGIN_SUCCESS",
+        admin_id=user.user_id,
+        admin_email=user.email,
+        admin_name=user.name,
+        target_resource="auth:login",
+        ip_address=ip,
+        user_agent=user_agent,
+        details=f"Role={user.type_code} | User logged in successfully",
+    )
 
     if user.type_code != "ADM":
         from app.services.platform_service import PlatformStoppedError, get_platform_status
