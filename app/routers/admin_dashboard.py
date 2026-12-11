@@ -2051,3 +2051,45 @@ def unlock_locked_target(
         db=db,
     )
     return {"status": "unlocked", "target": target, "was_locked": removed}
+
+
+class IsolateModuleRequest(BaseModel):
+    module_key: str = Field(..., min_length=2, max_length=40)
+    is_isolated: bool = True
+    reason: str = Field("عزل وقائي مؤقت", max_length=255)
+
+
+@router.get("/api/security/screens")
+def get_security_screens(
+    admin_id: int = Depends(require_admin_access),
+    db: Session = Depends(get_db),
+):
+    """Return live per-screen telemetry (hits, 4xx/5xx) and micro-containment isolation status."""
+    from app.services.cybersecurity_service import cybersecurity_service
+    return cybersecurity_service.get_screens_status(db)
+
+
+@router.post("/api/security/isolate-module")
+def isolate_security_module(
+    data: IsolateModuleRequest,
+    request: Request,
+    admin_id: int = Depends(require_admin_access),
+    db: Session = Depends(get_db),
+):
+    """Isolate or restore an individual screen/module (Micro-Containment) without stopping the rest of the site."""
+    from app.services.cybersecurity_service import cybersecurity_service
+    return cybersecurity_service.isolate_module(
+        db=db,
+        module_key=data.module_key,
+        is_isolated=data.is_isolated,
+        reason=data.reason,
+        admin_id=admin_id,
+        requester_ip=_get_client_ip(request),
+    )
+
+
+@router.get("/api/security/playbooks")
+def get_security_playbooks(admin_id: int = Depends(require_admin_access)):
+    """Return the 5 NIST/Kill-Chain cybersecurity phases and 6 attack taxonomy playbooks."""
+    from app.services.cybersecurity_service import cybersecurity_service
+    return cybersecurity_service.get_attack_taxonomy_and_playbooks()

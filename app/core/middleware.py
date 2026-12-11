@@ -157,6 +157,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                         details=f"Rate limit exceeded ({max_requests}/{window}s) on {path}",
                         db=db,
                     )
+                    cybersecurity_service.evaluate_and_prevent(ip, "RATE_LIMIT_429", db=db)
             except Exception:
                 pass
             return JSONResponse(
@@ -244,6 +245,17 @@ class PlatformMaintenanceMiddleware(BaseHTTPMiddleware):
 
         try:
             with resolve_db_session_for_app(request.app) as db:
+                from app.services.cybersecurity_service import cybersecurity_service
+                iso = cybersecurity_service.is_path_isolated(norm_path, db=db)
+                if iso:
+                    return JSONResponse(
+                        status_code=503,
+                        content={
+                            "detail": f"تم عزل وحدة «{iso['label']}» مؤقتاً من قبل إدارة الأمن السيبراني: {iso['reason']}",
+                            "isolated_module": iso["module_key"],
+                        },
+                        headers=MAINTENANCE_HEADERS,
+                    )
                 status_info = get_platform_status(db)
         except Exception:
             # Fail open on transient DB session resolution failure

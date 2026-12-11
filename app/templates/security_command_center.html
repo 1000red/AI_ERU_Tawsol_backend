@@ -166,6 +166,14 @@
         <i class="fa-solid fa-sliders"></i>
         <span>السياسات الأمنية والطوارئ</span>
       </button>
+      <button id="sec-tab-btn-screens" type="button" onclick="switchSecTab('screens')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 text-slate-300 hover:bg-slate-800 border border-slate-800 flex items-center gap-2">
+        <i class="fa-solid fa-desktop"></i>
+        <span>مراقبة الشاشات والعزل الجزئي</span>
+      </button>
+      <button id="sec-tab-btn-phases" type="button" onclick="switchSecTab('phases')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 text-slate-300 hover:bg-slate-800 border border-slate-800 flex items-center gap-2">
+        <i class="fa-solid fa-shield-cat"></i>
+        <span>مراحل الهجمات ومنع التكرار</span>
+      </button>
     </nav>
 
     <!-- TAB 1: SITE LOGINS -->
@@ -341,6 +349,43 @@
       </div>
     </section>
 
+    <!-- TAB 5: PER-SCREEN MONITORING & MICRO-CONTAINMENT -->
+    <section id="sec-tab-screens" class="hidden glass-card rounded-2xl p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-extrabold text-white">مراقبة الشاشات والعزل الجزئي (Micro-Containment)</h2>
+          <p class="text-xs text-slate-400">متابعة النشاط والأخطاء لكل شاشة، مع إمكانية عزل أي وحدة مصابة (503) دون إيقاف باقي الموقع.</p>
+        </div>
+      </div>
+      <div id="screens-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div class="p-4 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-400">جاري تحميل بيانات الشاشات...</div>
+      </div>
+    </section>
+
+    <!-- TAB 6: CYBERSECURITY PHASES, ATTACK TAXONOMY & PREVENTIVE ENGINE -->
+    <section id="sec-tab-phases" class="hidden space-y-4">
+      <div class="glass-card rounded-2xl p-5 space-y-3">
+        <h2 class="text-base font-extrabold text-white">مراحل الأمن السيبراني والاستجابة للحوادث (NIST / Kill-Chain)</h2>
+        <div id="nist-phases-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3"></div>
+      </div>
+      <div class="glass-card rounded-2xl p-5 space-y-3">
+        <h3 class="text-sm font-extrabold text-white">مصفوفة الهجمات المحتملة وخطط الاستجابة ومنع التكرار</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-right text-xs">
+            <thead class="border-b border-slate-800 text-slate-400">
+              <tr>
+                <th class="py-2 px-3">نوع الهجمة</th>
+                <th class="py-2 px-3">المرحلة</th>
+                <th class="py-2 px-3">إشارة الرصد</th>
+                <th class="py-2 px-3">الاستجابة ومنع التكرار</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-attack-taxonomy" class="divide-y divide-slate-800/70"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
   </main>
 
   <!-- Admin Login Modal -->
@@ -439,7 +484,7 @@
     }
 
     function switchSecTab(tab) {
-      ['logins', 'events', 'firewall', 'policies'].forEach((t) => {
+      ['logins', 'events', 'firewall', 'policies', 'screens', 'phases'].forEach((t) => {
         const sec = $(`sec-tab-${t}`);
         const btn = $(`sec-tab-btn-${t}`);
         if (sec) sec.classList.toggle('hidden', t !== tab);
@@ -729,10 +774,81 @@
       showToast('تم تصدير سجل الأحداث الأمنية بنجاح', true);
     }
 
+    async function loadScreensStatus() {
+      const res = await fetch('/admin/api/security/screens', { headers: authHeaders() });
+      if (!res.ok) return;
+      const rows = await res.json();
+      const grid = $('screens-grid');
+      if (!grid) return;
+      grid.innerHTML = rows.map((s) => {
+        const badge = s.is_isolated
+          ? '<span class="px-2 py-0.5 rounded-full bg-rose-600/30 text-rose-300 border border-rose-500/40 text-[10px] font-bold">معزولة جزئياً (503)</span>'
+          : '<span class="px-2 py-0.5 rounded-full bg-emerald-600/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-bold">تعمل</span>';
+        const btn = s.is_isolated
+          ? `<button type="button" onclick="toggleModuleIsolation('${escapeHtml(s.module_key)}', false)" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold">فك العزل</button>`
+          : `<button type="button" onclick="toggleModuleIsolation('${escapeHtml(s.module_key)}', true)" class="px-3 py-1.5 rounded-lg bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/40 text-[11px] font-bold transition">عزل الشاشة</button>`;
+        return `<div class="p-4 rounded-xl bg-slate-900 border border-slate-800 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <h4 class="font-extrabold text-sm text-white">${escapeHtml(s.label)}</h4>
+            ${badge}
+          </div>
+          <p class="text-[11px] font-mono text-slate-400">${escapeHtml((s.prefixes || []).join(', '))}</p>
+          <div class="flex items-center gap-3 text-[11px] font-mono">
+            <span class="text-cyan-300">Hits: ${s.hits}</span>
+            <span class="text-amber-300">4xx: ${s.err_4xx}</span>
+            <span class="text-rose-400">5xx: ${s.err_5xx}</span>
+          </div>
+          <div class="pt-1 flex justify-end">${btn}</div>
+        </div>`;
+      }).join('');
+    }
+
+    async function toggleModuleIsolation(moduleKey, nextIsolated) {
+      const reason = nextIsolated ? 'عزل وقائي من مركز الأمن السيبراني' : 'إعادة تشغيل بعد التحقق الأمني';
+      const res = await fetch('/admin/api/security/isolate-module', {
+        method: 'POST',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ module_key: moduleKey, is_isolated: nextIsolated, reason })
+      });
+      if (res.ok) {
+        showToast(nextIsolated ? `تم عزل وحدة ${moduleKey} بنجاح` : `تم فك عزل وحدة ${moduleKey} بنجاح`, true);
+        refreshAllSecurityData();
+      } else {
+        showToast('تعذر تغيير حالة العزل', false);
+      }
+    }
+
+    async function loadPlaybooks() {
+      const res = await fetch('/admin/api/security/playbooks', { headers: authHeaders() });
+      if (!res.ok) return;
+      const data = await res.json();
+      const phasesGrid = $('nist-phases-grid');
+      if (phasesGrid && Array.isArray(data.nist_phases)) {
+        phasesGrid.innerHTML = data.nist_phases.map((p) => `
+          <div class="p-3.5 rounded-xl bg-slate-900 border border-slate-800 space-y-1.5">
+            <span class="px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 text-[10px] font-mono font-bold">${escapeHtml(p.status)}</span>
+            <h4 class="font-extrabold text-xs text-white">${escapeHtml(p.phase)}</h4>
+            <p class="text-[11px] text-slate-400">${escapeHtml(p.desc)}</p>
+          </div>
+        `).join('');
+      }
+      const tbody = $('tbody-attack-taxonomy');
+      if (tbody && Array.isArray(data.attack_taxonomy)) {
+        tbody.innerHTML = data.attack_taxonomy.map((a) => `
+          <tr class="hover:bg-slate-900/60">
+            <td class="py-2.5 px-3 font-bold text-white">${escapeHtml(a.name)}</td>
+            <td class="py-2.5 px-3 font-mono text-indigo-300">${escapeHtml(a.stage)}</td>
+            <td class="py-2.5 px-3 font-mono text-amber-300">${escapeHtml(a.signal)}</td>
+            <td class="py-2.5 px-3 text-emerald-300">${escapeHtml(a.action)}</td>
+          </tr>
+        `).join('');
+      }
+    }
+
     async function refreshAllSecurityData() {
       const ok = await loadOverview();
       if (ok) {
-        await Promise.all([loadLogins(), loadSecurityEvents(), loadIpRules()]);
+        await Promise.all([loadLogins(), loadSecurityEvents(), loadIpRules(), loadScreensStatus(), loadPlaybooks()]);
       }
     }
 

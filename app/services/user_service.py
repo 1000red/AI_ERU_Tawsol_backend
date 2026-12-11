@@ -96,6 +96,7 @@ def login_user(
                 details=f"Account/IP locked after {attempts} failed attempts",
                 db=db,
             )
+            cybersecurity_service.evaluate_and_prevent(ip, "ACCOUNT_LOCKED", db=db)
             auth_security_service.check_login_allowed(email, ip)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

@@ -31,3 +31,14 @@ class SecurityEvent(Base):
     user_agent = Column(String(255), nullable=True)
     details = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
+
+
+class IsolatedModule(Base):
+    __tablename__ = "isolated_modules"
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    module_key = Column(String(40), unique=True, nullable=False, index=True)
+    is_isolated = Column(Boolean, nullable=False, default=False, index=True)
+    reason = Column(String(255), nullable=False, default="عزل وقائي مؤقت")
+    isolated_by_admin_id = Column(Integer, nullable=True)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)

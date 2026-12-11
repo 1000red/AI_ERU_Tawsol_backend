@@ -12,6 +12,30 @@ _total_requests = 0
 _error_4xx = 0
 _error_5xx = 0
 _csat_ratings: deque = deque(maxlen=500)
+_screen_stats: Dict[str, Dict[str, int]] = {}
+
+
+def _classify_screen(path: str) -> str:
+    p = (path or "/").lower()
+    if p.startswith("/teacher"):
+        return "teacher"
+    if p.startswith("/checkin") or p.startswith("/attendance"):
+        return "checkin"
+    if p.startswith("/gateway") or p.startswith("/api/v1/games"):
+        return "gateway"
+    if p.startswith("/quiz"):
+        return "quiz"
+    if p.startswith("/chat"):
+        return "chat"
+    if p.startswith("/storage") or p.startswith("/content") or p.startswith("/admin/storage"):
+        return "storage"
+    if p.startswith("/pitch"):
+        return "pitch"
+    if p.startswith("/security") or p.startswith("/cybersecurity") or p.startswith("/admin/api/security"):
+        return "security"
+    if p.startswith("/admin") or p.startswith("/dashboard") or p.startswith("/users"):
+        return "admin"
+    return "other"
 
 
 def record_csat(stars: int, source: str = "checkin") -> Dict[str, Any]:
@@ -25,9 +49,10 @@ def record_csat(stars: int, source: str = "checkin") -> Dict[str, Any]:
 
 
 def record_request(method: str, path: str, status_code: int, duration_ms: float) -> None:
-    """Record a single HTTP request's latency and status code."""
+    """Record a single HTTP request's latency, status code, and per-screen metrics."""
     global _total_requests, _error_4xx, _error_5xx
     clean_ms = max(0.0, round(float(duration_ms), 2))
+    screen = _classify_screen(path)
     with _lock:
         _total_requests += 1
         if 400 <= status_code < 500:
@@ -35,6 +60,18 @@ def record_request(method: str, path: str, status_code: int, duration_ms: float)
         elif status_code >= 500:
             _error_5xx += 1
         _samples.append((method.upper(), path, int(status_code), clean_ms))
+        st = _screen_stats.setdefault(screen, {"hits": 0, "err_4xx": 0, "err_5xx": 0})
+        st["hits"] += 1
+        if 400 <= status_code < 500:
+            st["err_4xx"] += 1
+        elif status_code >= 500:
+            st["err_5xx"] += 1
+
+
+def get_screen_telemetry() -> Dict[str, Dict[str, int]]:
+    """Return per-screen request counts and 4xx/5xx error counts."""
+    with _lock:
+        return {k: dict(v) for k, v in _screen_stats.items()}
 
 
 def get_telemetry_summary() -> Dict[str, Any]:
