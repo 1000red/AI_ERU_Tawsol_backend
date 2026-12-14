@@ -1163,7 +1163,7 @@
         info: 'bg-purple-700 text-white border-purple-500'
       };
       toast.className = `px-4 py-2.5 rounded-2xl text-xs font-bold shadow-xl border pointer-events-auto transition-all transform duration-300 translate-y-0 opacity-100 flex items-center gap-2 ${colors[type] || colors.info}`;
-      toast.innerHTML = `<span>${message}</span>`;
+      toast.textContent = message;
       container.appendChild(toast);
 
       setTimeout(() => {
