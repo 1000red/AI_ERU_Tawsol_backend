@@ -12,7 +12,7 @@ import re
 import tempfile
 import logging
 from typing import Optional, List
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status, UploadFile, File, Form
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status, UploadFile, File, Form
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import func
@@ -173,7 +173,11 @@ def get_game_courses(department: Optional[str] = None, db: Session = Depends(get
 
 
 @router.get("/files/{material_id}")
-def get_game_course_files(material_id: str, db: Session = Depends(get_db)):
+def get_game_course_files(
+    material_id: str,
+    limit: int = Query(100, ge=1, le=500),
+    db: Session = Depends(get_db),
+):
     """Return lecture and content files for the given course from Neon DB."""
     try:
         from app.models.content.material_file import MaterialFile
@@ -181,11 +185,11 @@ def get_game_course_files(material_id: str, db: Session = Depends(get_db)):
         query = db.query(MaterialFile)
         if clean_id and clean_id.lower() not in ("all", "default", "none"):
             query = query.filter(MaterialFile.material_id == clean_id)
-        files = query.order_by(MaterialFile.file_id).all()
+        files = query.order_by(MaterialFile.file_id).limit(limit).all()
         if files:
             mat_names = {
-                m.material_id: (m.name or m.material_id)
-                for m in db.query(Material).all()
+                mid: (mname or mid)
+                for mid, mname in db.query(Material.material_id, Material.name).all()
             }
             return [
                 {

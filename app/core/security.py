@@ -58,6 +58,14 @@ def get_revoked_tokens_count() -> int:
         return len(_REVOKED_JTIS)
 
 
+def get_client_ip(request) -> str:
+    """Extract client IP from X-Forwarded-For or request.client.host."""
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
 # ── Password ──────────────────────────────────────────────────────────────────
 
 def hash_password(password: str) -> str:

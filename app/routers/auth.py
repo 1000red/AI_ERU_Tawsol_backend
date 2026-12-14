@@ -16,11 +16,8 @@ router = APIRouter(prefix="/auth", tags=["Auth"])
 
 @router.post("/login", response_model=TokenOut)
 def login(data: UserLogin, request: Request, response: Response, db: Session = Depends(get_db)):
-    ip = request.headers.get("x-forwarded-for")
-    if ip:
-        ip = ip.split(",")[0].strip()
-    elif request.client:
-        ip = request.client.host
+    from app.core.security import get_client_ip
+    ip = get_client_ip(request)
     user_agent = request.headers.get("user-agent")
 
     result = svc.login_user(db, data.email, data.password, ip=ip, user_agent=user_agent)
