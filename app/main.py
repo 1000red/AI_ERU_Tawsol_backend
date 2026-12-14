@@ -240,12 +240,9 @@ def login_alias(data: auth.UserLogin, request: Request, response: Response, db: 
     """Allow direct POST /login in addition to /auth/login."""
     import os
     import secrets
+    from app.core.security import get_client_ip
     from app.services import user_service as svc
-    ip = request.headers.get("x-forwarded-for")
-    if ip:
-        ip = ip.split(",")[0].strip()
-    elif request.client:
-        ip = request.client.host
+    ip = get_client_ip(request)
     user_agent = request.headers.get("user-agent")
 
     result = svc.login_user(db, data.email, data.password, ip=ip, user_agent=user_agent)
